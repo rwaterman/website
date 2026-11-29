@@ -8,12 +8,11 @@ import { SiteStack } from '../lib/site-stack.ts';
 import { RedirectStack } from '../lib/redirect-stack.ts';
 import { STAGES, REGION, EDGE_REGION, type StageConfig } from '../lib/site-config.ts';
 
-const WEB_ACL_ARN = 'arn:aws:wafv2:us-east-1:582621605246:global/webacl/test/00000000-0000-0000-0000-000000000000';
 const SUB_KEY = 'token.actions.githubusercontent.com:sub';
 
-function buildSiteStack(stage: StageConfig, attachDomains = true): Template {
+function buildStacks(stage: StageConfig, attachDomains = true): { site: Template; cert: Template } {
   const app = new cdk.App();
-  const { certificate } = new CertStack(app, 'Cert', {
+  const cert = new CertStack(app, 'Cert', {
     env: { account: stage.account, region: EDGE_REGION },
     crossRegionReferences: true,
     stage,
@@ -22,10 +21,15 @@ function buildSiteStack(stage: StageConfig, attachDomains = true): Template {
     env: { account: stage.account, region: REGION },
     crossRegionReferences: true,
     stage,
-    certificate,
+    certificate: cert.certificate,
+    webAclArn: cert.webAclArn,
     attachDomains,
   });
-  return Template.fromStack(stack);
+  return { site: Template.fromStack(stack), cert: Template.fromStack(cert) };
+}
+
+function buildSiteStack(stage: StageConfig, attachDomains = true): Template {
+  return buildStacks(stage, attachDomains).site;
 }
 
 function subjects(template: Template): unknown[] {
@@ -51,25 +55,26 @@ test('dev content role trusts the dev environment', () => {
   assert.deepEqual(subjects(buildSiteStack(STAGES.dev)), ['repo:rwaterman/website:environment:dev']);
 });
 
-test('dev has no web ACL', () => {
-  const template = buildSiteStack(STAGES.dev);
-  template.hasResourceProperties('AWS::CloudFront::Distribution', {
-    DistributionConfig: Match.objectLike({ WebACLId: Match.absent() }),
+for (const stage of [STAGES.dev, STAGES.prod]) {
+  test(`${stage.envName} subscribes its distribution and its own web ACL to the Free plan`, () => {
+    const { site, cert } = buildStacks(stage);
+    cert.resourceCountIs('AWS::WAFv2::WebACL', 1);
+    const [webAcl] = Object.values(cert.findResources('AWS::WAFv2::WebACL'));
+    assert.equal(webAcl.Properties.Scope, 'CLOUDFRONT');
+    assert.ok(webAcl.Properties.Rules.length <= 5, 'the Free plan allows at most five rules');
+    assert.ok(!JSON.stringify(webAcl).includes('Challenge'), 'the Free plan has no challenge action');
+    site.resourceCountIs('AWS::CloudFront::Distribution', 1);
+    const [[distributionId, distribution]] = Object.entries(site.findResources('AWS::CloudFront::Distribution'));
+    const webAclId = distribution.Properties.DistributionConfig.WebACLId;
+    assert.ok(webAclId);
+    const [subscription] = Object.values(site.findResources('AWS::PricingPlanManager::Subscription'));
+    assert.equal(subscription.Properties.PlanFamily, 'CloudFront');
+    assert.equal(subscription.Properties.PlanTier, 'FREE');
+    assert.deepEqual(subscription.Properties.ResourceArns[1], webAclId);
+    assert.ok(JSON.stringify(subscription.Properties.ResourceArns[0]).includes(distributionId));
+    assert.ok(!JSON.stringify(site.toJSON()).includes('/account/cloudfront-webacl-arn'));
   });
-  template.resourceCountIs('AWS::CloudFront::Distribution', 1);
-});
-
-test('prod reads WebACLId from /account/cloudfront-webacl-arn', () => {
-  const template = buildSiteStack(STAGES.prod);
-  const parameters = template.toJSON().Parameters as Record<string, { Type: string; Default: string }>;
-  const [logicalId] = Object.entries(parameters)
-    .filter(([, parameter]) => parameter.Default === '/account/cloudfront-webacl-arn')
-    .map(([key]) => key);
-  assert.ok(logicalId, 'expected an SSM parameter for the web ACL ARN');
-  template.hasResourceProperties('AWS::CloudFront::Distribution', {
-    DistributionConfig: Match.objectLike({ WebACLId: { Ref: logicalId } }),
-  });
-});
+}
 
 test('contact sender is contact@<zoneName>', () => {
   for (const [stage, sender] of [
@@ -115,18 +120,17 @@ test('shared stack keeps only the infra deploy role, trusting the stage environm
   assert.ok(!JSON.stringify(template.toJSON()).includes('StringLike'));
 });
 
-test('redirect stack receives the web ACL ARN it is given', () => {
+test('redirect stack serves the legacy domain without a web ACL', () => {
   const app = new cdk.App();
   const stack = new RedirectStack(app, 'Redirect', {
     env: { account: STAGES.prod.account, region: EDGE_REGION },
     stage: STAGES.prod,
-    webAclArn: WEB_ACL_ARN,
     attachDomains: true,
   });
   Template.fromStack(stack).hasResourceProperties('AWS::CloudFront::Distribution', {
     DistributionConfig: Match.objectLike({
       Aliases: ['rickgwaterman.com', '*.rickgwaterman.com'],
-      WebACLId: WEB_ACL_ARN,
+      WebACLId: Match.absent(),
     }),
   });
 });
@@ -136,7 +140,6 @@ test('redirect stack with attachDomains=false has a certificate, no Aliases and 
   const stack = new RedirectStack(app, 'Redirect', {
     env: { account: STAGES.prod.account, region: EDGE_REGION },
     stage: STAGES.prod,
-    webAclArn: WEB_ACL_ARN,
     attachDomains: false,
   });
   const template = Template.fromStack(stack);

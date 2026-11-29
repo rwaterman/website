@@ -6,7 +6,6 @@ export const EDGE_REGION = 'us-east-1';
 
 export const GITHUB_REPO = 'rwaterman/website';
 export const REDIRECT_ZONE_NAME = 'rickgwaterman.com';
-export const WEB_ACL_ARN_PARAMETER = '/account/cloudfront-webacl-arn';
 
 export type StageName = 'dev' | 'prod';
 
@@ -34,8 +33,6 @@ export interface StageConfig extends SiteEnv {
   zoneName: string;
   /** GitHub environment whose OIDC subject the deploy roles trust. */
   githubEnvironment: StageName;
-  /** When true, attach the account's CloudFront web ACL from /account/cloudfront-webacl-arn. */
-  webAcl: boolean;
   /** Legacy domain's zone; when set, the stage also deploys the redirect stack. */
   redirectHostedZoneId?: string;
 }
@@ -49,7 +46,6 @@ export const STAGES: Record<StageName, StageConfig> = {
     zoneName: 'dev.rickwaterman.com',
     domainName: 'dev.rickwaterman.com',
     githubEnvironment: 'dev',
-    webAcl: false,
     includeWww: false,
     enableContactForm: true,
     enableFeed: true,
@@ -63,7 +59,6 @@ export const STAGES: Record<StageName, StageConfig> = {
     zoneName: 'rickwaterman.com',
     domainName: 'rickwaterman.com',
     githubEnvironment: 'prod',
-    webAcl: true,
     includeWww: true,
     enableContactForm: true,
     enableFeed: true,
