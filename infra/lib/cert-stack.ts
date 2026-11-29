@@ -19,7 +19,8 @@ function visibility(metricName: string): wafv2.CfnWebACL.VisibilityConfigPropert
 /**
  * One stage's us-east-1 resources: the CloudFront certificate and the site distribution's
  * web ACL. The CloudFront Free plan requires a web ACL that no other distribution uses,
- * allows at most five rules, and has no challenge or CAPTCHA actions.
+ * allows at most five rules and a five-minute rate-limit window, has no challenge or CAPTCHA
+ * actions and no URL-matching rules, and requires the distribution to use every edge location.
  */
 export class CertStack extends cdk.Stack {
   public readonly certificate: acm.ICertificate;
@@ -58,7 +59,7 @@ export class CertStack extends cdk.Stack {
         name: 'SiteWideRateLimit',
         priority: 1,
         action: { block: {} },
-        statement: { rateBasedStatement: { aggregateKeyType: 'IP', evaluationWindowSec: 600, limit: 1000 } },
+        statement: { rateBasedStatement: { aggregateKeyType: 'IP', evaluationWindowSec: 300, limit: 1000 } },
         visibilityConfig: visibility(`website-${stage.envName}-rate`),
       },
       {
@@ -69,31 +70,6 @@ export class CertStack extends cdk.Stack {
         visibilityConfig: visibility(`website-${stage.envName}-ip-reputation`),
       },
     ];
-    if (stage.enableContactForm) {
-      // Stands in for the browser challenge, which the Free plan does not include.
-      rules.push({
-        name: 'ContactRateLimit',
-        priority: 3,
-        action: { block: {} },
-        statement: {
-          rateBasedStatement: {
-            aggregateKeyType: 'IP',
-            evaluationWindowSec: 600,
-            limit: 10,
-            scopeDownStatement: {
-              byteMatchStatement: {
-                fieldToMatch: { uriPath: {} },
-                positionalConstraint: 'EXACTLY',
-                searchString: '/api/contact',
-                textTransformations: [{ priority: 0, type: 'LOWERCASE' }],
-              },
-            },
-          },
-        },
-        visibilityConfig: visibility(`website-${stage.envName}-contact-rate`),
-      });
-    }
-
     const webAcl = new wafv2.CfnWebACL(this, 'WebAcl', {
       defaultAction: { allow: {} },
       scope: 'CLOUDFRONT',

@@ -59,7 +59,7 @@ import { site } from '../config/site';
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(Object.fromEntries(new FormData(form))),
       });
-      // Only the Lambda's 200 is success; the web ACL answers 403 when it rate-limits.
+      // Only the Lambda's 200 is success.
       if (response.status === 200) {
         form.reset();
         status.textContent = 'Sent — thanks. I’ll get back to you.';

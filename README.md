@@ -166,10 +166,11 @@ provider and the SES domain identity; this app imports them.
 Each site distribution is subscribed to the CloudFront flat-rate Free plan ($0 per month, no
 overage charges, 1 million requests and 100 GB per month). The plan requires a web ACL that no
 other distribution uses, so each stage owns one in its us-east-1 certificate stack: a
-geo-block of sanctioned countries, a per-IP rate limit, the AWS IP-reputation list, and a
-per-IP rate limit on `/api/contact`. The Free plan allows at most five rules, has no challenge
-or CAPTCHA actions, and an account gets three subscriptions, so the legacy-domain redirect
-distribution has no web ACL and stays on pay-as-you-go pricing.
+geo-block of sanctioned countries, a per-IP rate limit and the AWS IP-reputation list. The Free
+plan allows at most five rules and a five-minute rate-limit window, has no challenge or CAPTCHA
+actions and no URL-matching rules, and requires every edge location (no price class
+restriction). An account gets three subscriptions, so the legacy-domain redirect distribution
+has no web ACL and stays on pay-as-you-go pricing.
 
 The home region is `us-west-2`; everything that can live there does (buckets,
 distributions, roles, SSM). CloudFront requires its ACM certificate in `us-east-1`, so
@@ -211,8 +212,8 @@ deploy workflow resolves at run time, so nothing is hardcoded in CI.
 
 A contact form (`/contact` page → HTTP API → Lambda → SES, served through the same
 distribution at `/api/contact`) is enabled per environment via `enableContactForm` in
-`site-config.ts`. Abuse controls, outermost first: the stage's web ACL blocks an IP that
-sends more than 10 requests to `/api/contact` in 10 minutes, the HTTP API stage throttles at
+`site-config.ts`. Abuse controls, outermost first: the stage's web ACL applies its
+site-wide per-IP rate limit, the HTTP API stage throttles at
 1 req/s (burst 10), a hidden honeypot field drops bot fills, and the Lambda enforces
 DynamoDB counters of 5 messages/min per IP, 5/min per reply-to address, and 20/min
 globally. Mail is sent from `contact@<zone>` (`contact@rickwaterman.com` in prod,
