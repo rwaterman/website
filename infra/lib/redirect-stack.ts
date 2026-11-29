@@ -10,8 +10,6 @@ import { buildRedirectFunctionCode } from './redirect-function.ts';
 
 export interface RedirectStackProps extends cdk.StackProps {
   stage: StageConfig;
-  /** ARN of the account's CloudFront web ACL, owned by the aws-orgs baseline. */
-  webAclArn: string;
   /** When false, the distribution gets its certificate but no aliases and no DNS records. */
   attachDomains: boolean;
 }
@@ -19,7 +17,8 @@ export interface RedirectStackProps extends cdk.StackProps {
 /**
  * Legacy-domain redirect: the old apex and every subdomain 301 to the same host under the
  * current apex. Nothing here is regional except the certificate, which CloudFront requires
- * in us-east-1, so the whole stack lives there.
+ * in us-east-1, so the whole stack lives there. It has no web ACL and stays on pay-as-you-go
+ * pricing: an account gets three Free plans, and the site, blog and notes hold them.
  */
 export class RedirectStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props: RedirectStackProps) {
@@ -50,7 +49,6 @@ export class RedirectStack extends cdk.Stack {
     const distribution = new cloudfront.Distribution(this, 'Distribution', {
       domainNames: props.attachDomains ? [REDIRECT_ZONE_NAME, wildcard] : undefined,
       certificate,
-      webAclId: props.webAclArn,
       priceClass: cloudfront.PriceClass.PRICE_CLASS_100,
       defaultBehavior: {
         origin: new origins.HttpOrigin(stage.zoneName),

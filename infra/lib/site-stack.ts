@@ -13,13 +13,16 @@ import * as logs from 'aws-cdk-lib/aws-logs';
 import * as apigwv2 from 'aws-cdk-lib/aws-apigatewayv2';
 import * as integrations from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
-import { GITHUB_REPO, WEB_ACL_ARN_PARAMETER, type StageConfig } from './site-config.ts';
+import * as pricingplanmanager from 'aws-cdk-lib/aws-pricingplanmanager';
+import { GITHUB_REPO, type StageConfig } from './site-config.ts';
 import { Feed } from './feed.ts';
 import { importGitHubOidcProvider } from './oidc.ts';
 
 export interface SiteStackProps extends cdk.StackProps {
   stage: StageConfig;
   certificate: acm.ICertificate;
+  /** This stage's own web ACL (us-east-1); the CloudFront Free plan requires one per distribution. */
+  webAclArn: string;
   /** When false, the distribution gets its certificate but no aliases and no DNS records. */
   attachDomains: boolean;
 }
@@ -32,7 +35,7 @@ export interface SiteStackProps extends cdk.StackProps {
 export class SiteStack extends cdk.Stack {
   constructor(scope: Construct, id: string, props: SiteStackProps) {
     super(scope, id, props);
-    const { stage, certificate, attachDomains } = props;
+    const { stage, certificate, webAclArn, attachDomains } = props;
     const isProd = stage.envName === 'prod';
     const wwwDomain = `www.${stage.zoneName}`;
 
@@ -170,9 +173,7 @@ export class SiteStack extends cdk.Stack {
     const distribution = new cloudfront.Distribution(this, 'Distribution', {
       domainNames: attachDomains ? domainNames : undefined,
       certificate,
-      webAclId: stage.webAcl
-        ? ssm.StringParameter.valueForStringParameter(this, WEB_ACL_ARN_PARAMETER)
-        : undefined,
+      webAclId: webAclArn,
       defaultRootObject: 'index.html',
       priceClass: cloudfront.PriceClass.PRICE_CLASS_100,
       defaultBehavior: {
@@ -190,6 +191,13 @@ export class SiteStack extends cdk.Stack {
         { httpStatus: 403, responseHttpStatus: 404, responsePagePath: '/404.html', ttl: cdk.Duration.minutes(5) },
         { httpStatus: 404, responseHttpStatus: 404, responsePagePath: '/404.html', ttl: cdk.Duration.minutes(5) },
       ],
+    });
+
+    // Flat-rate Free plan: $0 for CloudFront and the web ACL, no overage charges.
+    new pricingplanmanager.CfnSubscription(this, 'PricingPlan', {
+      planFamily: 'CloudFront',
+      planTier: 'FREE',
+      resourceArns: [distribution.distributionArn, webAclArn],
     });
 
     if (attachDomains) {

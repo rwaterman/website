@@ -38,7 +38,6 @@ test('returns the dev stage when credentials match', () => {
   assert.equal(stage.zoneName, 'dev.rickwaterman.com');
   assert.equal(stage.domainName, 'dev.rickwaterman.com');
   assert.equal(stage.githubEnvironment, 'dev');
-  assert.equal(stage.webAcl, false);
   assert.equal(stage.includeWww, false);
   assert.equal(stage.redirectHostedZoneId, undefined);
 });
@@ -51,6 +50,5 @@ test('returns the prod stage when credentials match', () => {
   assert.equal(stage.redirectHostedZoneId, 'Z020082913XRFVMF1P8GK');
   assert.equal(stage.zoneName, 'rickwaterman.com');
   assert.equal(stage.githubEnvironment, 'prod');
-  assert.equal(stage.webAcl, true);
   assert.equal(stage.includeWww, true);
 });
