@@ -149,7 +149,7 @@ flowchart LR
   GH -->|cdk deploy| CFN[CloudFormation]
   U[Browser] --> R53[Route53<br/>A/AAAA alias] --> CF[CloudFront<br/>ACM cert + rewrite Function]
   CF --> S3
-  WAF[Account WAF WebACL<br/>prod only] -.associated.- CF
+  WAF[WAF WebACL<br/>one per stage, Free plan] -.associated.- CF
   CF -->|/api/contact| API[HTTP API + Lambda + DynamoDB] --> SES[SES email]
   Phone[iOS Shortcut<br/>share sheet] -->|POST /api/feed + token| CF
   CF -->|/api/feed| FEED[HTTP API + Lambda] --> DDB[(DynamoDB)]
@@ -161,8 +161,16 @@ Each AWS account runs one stage: `dev` in `rwaterman-dev` (690084476262) and `pr
 `rwaterman-prod` (582621605246). The CDK app requires `-c stage=<dev|prod>` and throws when
 the credentials belong to another account. The account baseline in
 [`aws-orgs`](https://github.com/rwaterman/aws-orgs) owns the hosted zones, the GitHub OIDC
-provider, the SES domain identity, and (prod only) the CloudFront WebACL and its SSM
-parameter `/account/cloudfront-webacl-arn`; this app imports them.
+provider and the SES domain identity; this app imports them.
+
+Each site distribution is subscribed to the CloudFront flat-rate Free plan ($0 per month, no
+overage charges, 1 million requests and 100 GB per month). The plan requires a web ACL that no
+other distribution uses, so each stage owns one in its us-east-1 certificate stack: a
+geo-block of sanctioned countries, a per-IP rate limit and the AWS IP-reputation list. The Free
+plan allows at most five rules and a five-minute rate-limit window, has no challenge or CAPTCHA
+actions and no URL-matching rules, and requires every edge location (no price class
+restriction). An account gets three subscriptions, so the legacy-domain redirect distribution
+has no web ACL and stays on pay-as-you-go pricing.
 
 The home region is `us-west-2`; everything that can live there does (buckets,
 distributions, roles, SSM). CloudFront requires its ACM certificate in `us-east-1`, so
@@ -204,11 +212,8 @@ deploy workflow resolves at run time, so nothing is hardcoded in CI.
 
 A contact form (`/contact` page → HTTP API → Lambda → SES, served through the same
 distribution at `/api/contact`) is enabled per environment via `enableContactForm` in
-`site-config.ts`. Abuse controls, outermost first: the account WAF (prod only) issues a silent browser
-challenge when `/contact` loads, which sets a 24-hour `aws-waf-token` cookie that the
-page's same-origin POST to `/api/contact` carries (curl and scripted clients are stopped
-at the edge; the WAF JS SDK is not used because `GetWebACL` only exposes its URL for
-ATP/ACFP/Bot Control ACLs), the HTTP API stage throttles at
+`site-config.ts`. Abuse controls, outermost first: the stage's web ACL applies its
+site-wide per-IP rate limit, the HTTP API stage throttles at
 1 req/s (burst 10), a hidden honeypot field drops bot fills, and the Lambda enforces
 DynamoDB counters of 5 messages/min per IP, 5/min per reply-to address, and 20/min
 globally. Mail is sent from `contact@<zone>` (`contact@rickwaterman.com` in prod,
@@ -316,7 +321,7 @@ Branching follows git flow: feature branches → `develop` (dev), releases → `
 `website-infra-deploy` is created by `WebsiteShared<Env>`, so the very first deploy of a
 stage runs locally with admin credentials for that account. The account baseline
 (`aws-orgs`) must already exist: it bootstraps CDK in both regions and creates the OIDC
-provider, zone, SES identity, and (prod) the WebACL parameter.
+provider, zone and SES identity.
 
 ```sh
 cd infra && npm ci

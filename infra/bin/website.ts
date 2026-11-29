@@ -11,7 +11,7 @@ const attachDomains = app.node.tryGetContext('attachDomains') !== 'false';
 const env = { account: stage.account, region: REGION };
 const edgeEnv = { account: stage.account, region: EDGE_REGION };
 
-const shared = new SharedStack(app, `WebsiteShared${stage.id}`, {
+new SharedStack(app, `WebsiteShared${stage.id}`, {
   env,
   crossRegionReferences: true,
   stage,
@@ -28,18 +28,15 @@ new SiteStack(app, `WebsiteSite${stage.id}`, {
   crossRegionReferences: true,
   stage,
   certificate: cert.certificate,
+  webAclArn: cert.webAclArn,
   attachDomains,
 });
 
 if (stage.redirectHostedZoneId) {
-  if (!shared.webAclArn) {
-    throw new Error(`Stage ${stage.envName} deploys the redirect stack, which requires webAcl: true`);
-  }
   new RedirectStack(app, 'WebsiteRedirect', {
     env: edgeEnv,
     crossRegionReferences: true,
     stage,
-    webAclArn: shared.webAclArn,
     attachDomains,
   });
 }

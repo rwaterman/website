@@ -1,8 +1,7 @@
 import * as cdk from 'aws-cdk-lib';
 import { Construct } from 'constructs';
 import * as iam from 'aws-cdk-lib/aws-iam';
-import * as ssm from 'aws-cdk-lib/aws-ssm';
-import { REGION, EDGE_REGION, GITHUB_REPO, WEB_ACL_ARN_PARAMETER, type StageConfig } from './site-config.ts';
+import { REGION, EDGE_REGION, GITHUB_REPO, type StageConfig } from './site-config.ts';
 import { importGitHubOidcProvider } from './oidc.ts';
 
 export interface SharedStackProps extends cdk.StackProps {
@@ -11,12 +10,9 @@ export interface SharedStackProps extends cdk.StackProps {
 
 /**
  * The infra-deploy role assumed by CI to run `cdk deploy` for one stage. The account
- * baseline (aws-orgs) owns the GitHub OIDC provider, hosted zones, SES identity and web ACL.
+ * baseline (aws-orgs) owns the GitHub OIDC provider, hosted zones and SES identity.
  */
 export class SharedStack extends cdk.Stack {
-  /** The account's CloudFront web ACL ARN, read in this stack's region; undefined when the stage has none. */
-  public readonly webAclArn?: string;
-
   constructor(scope: Construct, id: string, props: SharedStackProps) {
     super(scope, id, props);
     const { stage } = props;
@@ -39,10 +35,6 @@ export class SharedStack extends cdk.Stack {
         ),
       }),
     );
-
-    if (stage.webAcl) {
-      this.webAclArn = ssm.StringParameter.valueForStringParameter(this, WEB_ACL_ARN_PARAMETER);
-    }
 
     new cdk.CfnOutput(this, 'InfraDeployRoleArn', { value: infraRole.roleArn });
   }

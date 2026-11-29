@@ -54,13 +54,12 @@ import { site } from '../config/site';
     submit.disabled = true;
     status.textContent = 'Sending…';
     try {
-      // Same-origin fetch carries the aws-waf-token cookie set when this page loaded.
       const response = await fetch('/api/contact', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify(Object.fromEntries(new FormData(form))),
       });
-      // Only the Lambda's 200 is success; an expired token gets a WAF 202 challenge instead.
+      // Only the Lambda's 200 is success.
       if (response.status === 200) {
         form.reset();
         status.textContent = 'Sent — thanks. I’ll get back to you.';
