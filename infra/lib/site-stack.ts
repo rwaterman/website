@@ -81,7 +81,7 @@ export class SiteStack extends cdk.Stack {
         removalPolicy: isProd ? cdk.RemovalPolicy.RETAIN : cdk.RemovalPolicy.DESTROY,
       });
       const contactFunction = new lambda.Function(this, 'ContactFunction', {
-        runtime: lambda.Runtime.NODEJS_22_X,
+        runtime: lambda.Runtime.NODEJS_26_X,
         handler: 'index.handler',
         code: lambda.Code.fromInline(buildContactFunctionCode()),
         memorySize: 128,
