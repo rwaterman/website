@@ -14,7 +14,7 @@ import * as apigwv2 from 'aws-cdk-lib/aws-apigatewayv2';
 import * as integrations from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as pricingplanmanager from 'aws-cdk-lib/aws-pricingplanmanager';
-import { GITHUB_REPO, type StageConfig } from './site-config.ts';
+import { gameDomain, GITHUB_REPO, RAZEWING_SUBJECT, type StageConfig } from './site-config.ts';
 import { Feed } from './feed.ts';
 import { importGitHubOidcProvider } from './oidc.ts';
 
@@ -44,7 +44,7 @@ export class SiteStack extends cdk.Stack {
       zoneName: stage.zoneName,
     });
 
-    const domainNames = stage.includeWww ? [stage.domainName, wwwDomain] : [stage.domainName];
+    const domainNames = [stage.domainName, ...(stage.includeWww ? [wwwDomain] : []), gameDomain(stage)];
 
     const bucket = new s3.Bucket(this, 'SiteBucket', {
       blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
@@ -56,7 +56,7 @@ export class SiteStack extends cdk.Stack {
 
     const rewriteFunction = new cloudfront.Function(this, 'RewriteFunction', {
       runtime: cloudfront.FunctionRuntime.JS_2_0,
-      code: cloudfront.FunctionCode.fromInline(buildFunctionCode(stage.includeWww, stage.zoneName)),
+      code: cloudfront.FunctionCode.fromInline(buildFunctionCode(stage.includeWww, stage.domainName, gameDomain(stage))),
     });
 
     // Contact form (Lambda + HTTP API + DynamoDB rate-limiter). Parked behind a per-env
@@ -81,7 +81,7 @@ export class SiteStack extends cdk.Stack {
         removalPolicy: isProd ? cdk.RemovalPolicy.RETAIN : cdk.RemovalPolicy.DESTROY,
       });
       const contactFunction = new lambda.Function(this, 'ContactFunction', {
-        runtime: lambda.Runtime.NODEJS_22_X,
+        runtime: lambda.Runtime.NODEJS_26_X,
         handler: 'index.handler',
         code: lambda.Code.fromInline(buildContactFunctionCode()),
         memorySize: 128,
@@ -203,18 +203,22 @@ export class SiteStack extends cdk.Stack {
       const aliasTarget = route53.RecordTarget.fromAlias(new targets.CloudFrontTarget(distribution));
       new route53.ARecord(this, 'AliasA', { zone, recordName: stage.domainName, target: aliasTarget });
       new route53.AaaaRecord(this, 'AliasAAAA', { zone, recordName: stage.domainName, target: aliasTarget });
+      new route53.ARecord(this, 'GameAliasA', { zone, recordName: gameDomain(stage), target: aliasTarget });
+      new route53.AaaaRecord(this, 'GameAliasAAAA', { zone, recordName: gameDomain(stage), target: aliasTarget });
       if (stage.includeWww) {
         new route53.ARecord(this, 'WwwAliasA', { zone, recordName: wwwDomain, target: aliasTarget });
         new route53.AaaaRecord(this, 'WwwAliasAAAA', { zone, recordName: wwwDomain, target: aliasTarget });
       }
     }
 
+    const gitHubOidcProvider = importGitHubOidcProvider(this, stage.account);
+
     // Environment-scoped CI role: only this stage's GitHub environment can assume it, and it
     // can only touch this stage's bucket, distribution, and SSM parameters.
     const contentRole = new iam.Role(this, 'ContentDeployRole', {
       roleName: `website-content-${stage.envName}`,
       description: `GitHub Actions role to deploy ${stage.envName} site content`,
-      assumedBy: new iam.OpenIdConnectPrincipal(importGitHubOidcProvider(this, stage.account), {
+      assumedBy: new iam.OpenIdConnectPrincipal(gitHubOidcProvider, {
         StringEquals: {
           'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
           'token.actions.githubusercontent.com:sub': `repo:${GITHUB_REPO}:environment:${stage.githubEnvironment}`,
@@ -232,6 +236,33 @@ export class SiteStack extends cdk.Stack {
       new iam.PolicyStatement({
         actions: ['ssm:GetParameter', 'ssm:GetParameters'],
         resources: [`arn:aws:ssm:${this.region}:${this.account}:parameter/website/${stage.envName}/*`],
+      }),
+    );
+
+    // The game's own pipeline may add files under razewing/ and nothing else.
+    const razewingRole = new iam.Role(this, 'RazewingDeployRole', {
+      roleName: `website-razewing-${stage.envName}`,
+      description: `GitHub Actions role to upload the built game to ${stage.envName}`,
+      assumedBy: new iam.OpenIdConnectPrincipal(gitHubOidcProvider, {
+        StringEquals: {
+          'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
+          'token.actions.githubusercontent.com:sub': `repo:${RAZEWING_SUBJECT}:environment:${stage.githubEnvironment}`,
+        },
+      }),
+    });
+    bucket.grantPut(razewingRole, 'razewing/*');
+    razewingRole.addToPolicy(
+      new iam.PolicyStatement({
+        actions: ['cloudfront:CreateInvalidation'],
+        resources: [`arn:aws:cloudfront::${this.account}:distribution/${distribution.distributionId}`],
+      }),
+    );
+    razewingRole.addToPolicy(
+      new iam.PolicyStatement({
+        actions: ['ssm:GetParameter'],
+        resources: ['bucket-name', 'distribution-id'].map(
+          (name) => `arn:aws:ssm:${this.region}:${this.account}:parameter/website/${stage.envName}/${name}`,
+        ),
       }),
     );
 
@@ -263,11 +294,12 @@ export class SiteStack extends cdk.Stack {
  *  - rewrites directory-style URLs to their index.html (OAC uses the S3 REST origin, which
  *    does no index resolution)
  *  - for prod, 301-redirects www.<apex> to the bare apex
+ *  - opens the game's own address on the game's page, and sends its links to other pages back
+ *    to the site
  */
-function buildFunctionCode(redirectWww: boolean, apex: string): string {
+export function buildFunctionCode(redirectWww: boolean, apex: string, game: string): string {
   const redirectBlock = redirectWww
-    ? `  var host = request.headers.host.value;
-  if (host.indexOf('www.') === 0) {
+    ? `  if (host.indexOf('www.') === 0) {
     return {
       statusCode: 301,
       statusDescription: 'Moved Permanently',
@@ -278,7 +310,21 @@ function buildFunctionCode(redirectWww: boolean, apex: string): string {
     : '';
   return `function handler(event) {
   var request = event.request;
+  var host = request.headers.host.value;
 ${redirectBlock}  var uri = request.uri;
+  if (host === '${game}') {
+    if (uri === '/') {
+      request.uri = '/fun/games/razewing/index.html';
+      return request;
+    }
+    if (uri.lastIndexOf('.') < uri.lastIndexOf('/') + 1) {
+      return {
+        statusCode: 302,
+        statusDescription: 'Found',
+        headers: { location: { value: 'https://${apex}' + uri } }
+      };
+    }
+  }
   if (uri.charAt(uri.length - 1) === '/') {
     request.uri = uri + 'index.html';
   } else if (uri.lastIndexOf('.') < uri.lastIndexOf('/')) {

@@ -1,0 +1,63 @@
+---
+import { Image } from 'astro:assets';
+import Layout from '../../../layouts/Layout.astro';
+import Section from '../../../components/Section.astro';
+import FunNav from '../../../components/FunNav.astro';
+import razewing from '../../../assets/games/razewing.jpg';
+---
+
+<Layout
+  wide
+  background="tunnel"
+  title="Games"
+  heading="Fun"
+  description="Games to play in the browser, starting with Razewing: ride a dragon over the valley and burn the towns."
+>
+  <FunNav />
+  <div class="fun-panel">
+  <Section title="Games">
+    <ul class="card-grid mt-6 grid-cols-[repeat(auto-fit,minmax(min(100%,22rem),40rem))]">
+      <li class="contents">
+        <a class="card p-0" href="/fun/games/razewing" target="_blank" rel="noopener" data-game>
+          <span class="tile [--tile-ratio:16/9]">
+            <Image src={razewing} alt="From the dragon's saddle: its armoured neck, and a town on fire below" widths={[480, 960, 1280]} sizes="(min-width: 44rem) 40rem, 100vw" class="absolute inset-0 size-full object-cover" loading="eager" />
+            <video class="absolute inset-0 size-full object-cover opacity-0 transition-opacity duration-300 data-on:opacity-100" src="/games/razewing.mp4" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video>
+          </span>
+          <span class="flex flex-col gap-2 p-5">
+            <strong class="text-h3 font-semibold">Razewing</strong>
+            <span class="text-muted">Ride a dragon over the valley and burn the towns.</span>
+            <span class="label">Opens in a new window <span aria-hidden="true">↗</span></span>
+          </span>
+        </a>
+      </li>
+    </ul>
+  </Section>
+  </div>
+</Layout>
+
+<script>
+  // The clip plays over the screenshot while the card is hovered or focused.
+  const still = matchMedia('(prefers-reduced-motion: reduce)');
+  for (const card of document.querySelectorAll<HTMLElement>('[data-game]')) {
+    const video = card.querySelector('video');
+    if (!video) continue;
+    const start = async (): Promise<void> => {
+      if (still.matches) return;
+      try {
+        await video.play();
+        video.toggleAttribute('data-on', true);
+      } catch (error) {
+        // Leaving the card before the clip has loaded interrupts play(); the screenshot is still there.
+        if (!(error instanceof DOMException && error.name === 'AbortError')) console.warn('The game clip did not play.', error);
+      }
+    };
+    const stop = (): void => {
+      video.pause();
+      video.toggleAttribute('data-on', false);
+    };
+    card.addEventListener('pointerenter', () => void start());
+    card.addEventListener('pointerleave', stop);
+    card.addEventListener('focus', () => void start());
+    card.addEventListener('blur', stop);
+  }
+</script>

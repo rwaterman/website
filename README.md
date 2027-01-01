@@ -48,9 +48,9 @@ browser. Only the legal page's "Last updated" date is set by hand, when its text
 
 ## Content
 
-- **Fun** (`/fun`) — the non-work section, linked from the nav. Two rooms, each its own page,
+- **Fun** (`/fun`) — the non-work section, linked from the nav. Three rooms, each its own page,
   joined by tab plates (`src/components/FunNav.astro`): the Mod Music File Museum on `/fun`
-  itself and the Shader Collection on `/fun/shaders`. The rooms used to be tabs on one page, so an
+  itself, the Shader Collection on `/fun/shaders` and Games on `/fun/games`. The rooms used to be tabs on one page, so an
   inline script on `/fun` sends `/fun#shaders` and `/fun#<shader id>` on to the shader room, and
   `/fun/music`, the museum's address for a few hours, redirects to `/fun`. The fun pages use the
   Layout's `wide` option (`--container-wide`, 90rem).
@@ -81,6 +81,10 @@ browser. Only the legal page's "Last updated" date is set by hand, when its text
   shader button opens the shader stage over the music, and on this page the stage's `M` key asks
   the museum for a random module (a `tracker:random` event on `document`). `/fun/shaders` has no
   museum, so its stage has no Mod control.
+- **Fun → Games** (`/fun/games`) — a card per game: a screenshot, with a clip that plays on hover or
+  focus (`public/games/`). Razewing opens `/fun/games/razewing` in a new window, which
+  starts the separately deployed game at once and closes when the player leaves. `razewing.rickwaterman.com` (`razewing.dev.rickwaterman.com` in dev) opens
+  the same page directly; the site's CloudFront function maps it.
 - **Fun → Shader Collection** (`/fun/shaders`) — GLSL fragment shaders in `src/shaders/*.frag`,
   drawn by `src/lib/shader-engine.ts` (WebGL2, Shadertoy-style `mainImage` + `iResolution` /
   `iTime` / `iMouse`). One shared offscreen GL context renders every visible tile into
