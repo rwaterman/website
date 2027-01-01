@@ -1,0 +1,19 @@
+---
+import Layout from '../../../layouts/Layout.astro';
+---
+
+<Layout
+  background="fire"
+  title="Razewing"
+  heading="Razewing"
+  lede="Ride a dragon over the valley and burn the towns."
+  description="Razewing is a dragon flight game that runs in the browser."
+>
+  <p class="mt-8"><button type="button" class="button" data-dragon-play>Fly</button></p>
+  <p class="mt-4 text-accent" role="alert" data-dragon-error></p>
+  <p class="mt-6 text-muted">Best with a mouse, a gamepad or a tablet, and with the sound on.</p>
+</Layout>
+
+<script>
+  import '../../../lib/dragon/egg';
+</script>
