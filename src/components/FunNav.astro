@@ -13,6 +13,7 @@ const rooms = [
     meta: `${exhibits.length} modules, ${oldest?.year}–${newest?.year}, played live`,
   },
   { id: 'shaders', href: '/fun/shaders', label: 'Shader Collection', meta: `${shaders.length} fragment shaders running in WebGL2` },
+  { id: 'games', href: '/fun/games', label: 'Games', meta: 'Razewing: ride a dragon, burn the towns' },
 ];
 
 const current = Astro.url.pathname.replace(/\/$/, '');
@@ -31,6 +32,11 @@ const current = Astro.url.pathname.replace(/\/$/, '');
       >
         <span class="fun-tab__emblem" aria-hidden="true">
           {room.id === 'museum' && Array.from({ length: 5 }, () => <i />)}
+          {room.id === 'games' && (
+            <svg viewBox="0 0 24 24" class="size-full" fill="currentColor">
+              <path fill-rule="evenodd" d="M7 7h10a5 5 0 0 1 5 5.4l-.4 3.6a2.6 2.6 0 0 1-4.6 1.3L15.4 15H8.6L7 17.3A2.6 2.6 0 0 1 2.4 16L2 12.4A5 5 0 0 1 7 7Zm0 2.6V11H5.6v1.5H7v1.4h1.5v-1.4h1.4V11H8.5V9.6H7Zm9.8.2a1.1 1.1 0 1 0 0 2.2 1.1 1.1 0 0 0 0-2.2Z" />
+            </svg>
+          )}
         </span>
         <span class="fun-tab__label" id={`tab-${room.id}-label`}>
           {room.label}
