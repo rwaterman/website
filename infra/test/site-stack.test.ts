@@ -45,14 +45,27 @@ function subjects(template: Template): unknown[] {
   return found;
 }
 
-test('content role trusts only the stage GitHub environment', () => {
-  const template = buildSiteStack(STAGES.prod);
-  assert.deepEqual(subjects(template), ['repo:rwaterman/website:environment:prod']);
-  assert.ok(!JSON.stringify(template.toJSON()).includes('StringLike'));
-});
+for (const stage of [STAGES.dev, STAGES.prod]) {
+  test(`${stage.envName} content roles trust only the matching environment of the website and the game`, () => {
+    const template = buildSiteStack(stage);
+    assert.deepEqual(subjects(template).sort(), [
+      `repo:rwaterman/website:environment:${stage.envName}`,
+      `repo:rwaterman@1875301/razewing@1510803490:environment:${stage.envName}`,
+    ]);
+    assert.ok(!JSON.stringify(template.toJSON()).includes('StringLike'));
+  });
+}
 
-test('dev content role trusts the dev environment', () => {
-  assert.deepEqual(subjects(buildSiteStack(STAGES.dev)), ['repo:rwaterman/website:environment:dev']);
+test('the game role can only write, and only under razewing/', () => {
+  const template = buildSiteStack(STAGES.prod);
+  const [roleId] = Object.keys(template.findResources('AWS::IAM::Role', { Properties: { RoleName: 'website-razewing-prod' } }));
+  const statements = Object.values(template.findResources('AWS::IAM::Policy'))
+    .filter((policy) => policy.Properties.Roles.some((role: { Ref: string }) => role.Ref === roleId))
+    .flatMap((policy) => policy.Properties.PolicyDocument.Statement);
+  const s3 = statements.filter((statement) => JSON.stringify(statement.Action).includes('s3:'));
+  assert.equal(s3.length, 1);
+  for (const action of [s3[0].Action].flat()) assert.match(action, /^s3:(PutObject\w*|Abort\*)$/);
+  assert.match(JSON.stringify(s3[0].Resource), /"\/razewing\/\*"\]\]\}$/);
 });
 
 for (const stage of [STAGES.dev, STAGES.prod]) {

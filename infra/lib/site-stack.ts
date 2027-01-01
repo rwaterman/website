@@ -14,7 +14,7 @@ import * as apigwv2 from 'aws-cdk-lib/aws-apigatewayv2';
 import * as integrations from 'aws-cdk-lib/aws-apigatewayv2-integrations';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as pricingplanmanager from 'aws-cdk-lib/aws-pricingplanmanager';
-import { GITHUB_REPO, type StageConfig } from './site-config.ts';
+import { GITHUB_REPO, RAZEWING_SUBJECT, type StageConfig } from './site-config.ts';
 import { Feed } from './feed.ts';
 import { importGitHubOidcProvider } from './oidc.ts';
 
@@ -209,12 +209,14 @@ export class SiteStack extends cdk.Stack {
       }
     }
 
+    const gitHubOidcProvider = importGitHubOidcProvider(this, stage.account);
+
     // Environment-scoped CI role: only this stage's GitHub environment can assume it, and it
     // can only touch this stage's bucket, distribution, and SSM parameters.
     const contentRole = new iam.Role(this, 'ContentDeployRole', {
       roleName: `website-content-${stage.envName}`,
       description: `GitHub Actions role to deploy ${stage.envName} site content`,
-      assumedBy: new iam.OpenIdConnectPrincipal(importGitHubOidcProvider(this, stage.account), {
+      assumedBy: new iam.OpenIdConnectPrincipal(gitHubOidcProvider, {
         StringEquals: {
           'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
           'token.actions.githubusercontent.com:sub': `repo:${GITHUB_REPO}:environment:${stage.githubEnvironment}`,
@@ -232,6 +234,33 @@ export class SiteStack extends cdk.Stack {
       new iam.PolicyStatement({
         actions: ['ssm:GetParameter', 'ssm:GetParameters'],
         resources: [`arn:aws:ssm:${this.region}:${this.account}:parameter/website/${stage.envName}/*`],
+      }),
+    );
+
+    // The game's own pipeline may add files under razewing/ and nothing else.
+    const razewingRole = new iam.Role(this, 'RazewingDeployRole', {
+      roleName: `website-razewing-${stage.envName}`,
+      description: `GitHub Actions role to upload the built game to ${stage.envName}`,
+      assumedBy: new iam.OpenIdConnectPrincipal(gitHubOidcProvider, {
+        StringEquals: {
+          'token.actions.githubusercontent.com:aud': 'sts.amazonaws.com',
+          'token.actions.githubusercontent.com:sub': `repo:${RAZEWING_SUBJECT}:environment:${stage.githubEnvironment}`,
+        },
+      }),
+    });
+    bucket.grantPut(razewingRole, 'razewing/*');
+    razewingRole.addToPolicy(
+      new iam.PolicyStatement({
+        actions: ['cloudfront:CreateInvalidation'],
+        resources: [`arn:aws:cloudfront::${this.account}:distribution/${distribution.distributionId}`],
+      }),
+    );
+    razewingRole.addToPolicy(
+      new iam.PolicyStatement({
+        actions: ['ssm:GetParameter'],
+        resources: ['bucket-name', 'distribution-id'].map(
+          (name) => `arn:aws:ssm:${this.region}:${this.account}:parameter/website/${stage.envName}/${name}`,
+        ),
       }),
     );
 
