@@ -83,7 +83,8 @@ browser. Only the legal page's "Last updated" date is set by hand, when its text
   museum, so its stage has no Mod control.
 - **Fun → Games** (`/fun/games`) — a card per game: a screenshot, with a clip that plays on hover or
   focus (`public/games/`). Razewing opens `/fun/games/razewing` in a new window, which
-  starts the separately deployed game at once and closes when the player leaves.
+  starts the separately deployed game at once and closes when the player leaves. `razewing.rickwaterman.com` (`razewing.dev.rickwaterman.com` in dev) opens
+  the same page directly; the site's CloudFront function maps it.
 - **Fun → Shader Collection** (`/fun/shaders`) — GLSL fragment shaders in `src/shaders/*.frag`,
   drawn by `src/lib/shader-engine.ts` (WebGL2, Shadertoy-style `mainImage` + `iResolution` /
   `iTime` / `iMouse`). One shared offscreen GL context renders every visible tile into

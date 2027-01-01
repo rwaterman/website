@@ -39,6 +39,11 @@ export interface StageConfig extends SiteEnv {
   redirectHostedZoneId?: string;
 }
 
+/** The address that opens straight on Razewing's page, served by the site's own distribution. */
+export function gameDomain(stage: StageConfig): string {
+  return `razewing.${stage.zoneName}`;
+}
+
 export const STAGES: Record<StageName, StageConfig> = {
   dev: {
     id: 'Dev',

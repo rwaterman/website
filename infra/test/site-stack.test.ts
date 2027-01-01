@@ -103,9 +103,9 @@ test('contact sender is contact@<zoneName>', () => {
 test('attachDomains=true attaches aliases and creates Route 53 records', () => {
   const template = buildSiteStack(STAGES.prod);
   template.hasResourceProperties('AWS::CloudFront::Distribution', {
-    DistributionConfig: Match.objectLike({ Aliases: ['rickwaterman.com', 'www.rickwaterman.com'] }),
+    DistributionConfig: Match.objectLike({ Aliases: ['rickwaterman.com', 'www.rickwaterman.com', 'razewing.rickwaterman.com'] }),
   });
-  template.resourceCountIs('AWS::Route53::RecordSet', 4);
+  template.resourceCountIs('AWS::Route53::RecordSet', 6);
 });
 
 test('attachDomains=false yields a distribution with a certificate, no Aliases and no Route 53 records', () => {
