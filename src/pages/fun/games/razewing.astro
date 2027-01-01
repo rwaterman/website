@@ -1,19 +1,54 @@
 ---
-import Layout from '../../../layouts/Layout.astro';
+/** Nothing but the game: it starts as the page opens, and leaving it closes the window. */
+import '../../../styles/global.css';
+const canonical = Astro.site ? new URL(Astro.url.pathname, Astro.site).href : undefined;
 ---
 
-<Layout
-  background="fire"
-  title="Razewing"
-  heading="Razewing"
-  lede="Ride a dragon over the valley and burn the towns."
-  description="Razewing is a dragon flight game that runs in the browser."
->
-  <p class="mt-8"><button type="button" class="button" data-dragon-play>Fly</button></p>
-  <p class="mt-4 text-accent" role="alert" data-dragon-error></p>
-  <p class="mt-6 text-muted">Best with a mouse, a gamepad or a tablet, and with the sound on.</p>
-</Layout>
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Razewing · Rick Waterman</title>
+    <meta name="description" content="Razewing is a dragon flight game that runs in the browser." />
+    <meta name="theme-color" content="#15181b" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    {canonical && <link rel="canonical" href={canonical} />}
+  </head>
+  <body>
+    <main class="grid min-h-dvh place-content-center p-6 text-center">
+      <h1 class="sr-only">Razewing</h1>
+      <p role="alert" data-error></p>
+      <p><a class="button mt-6" href="/fun/games" data-back hidden>Back to Games</a></p>
+      <noscript>Razewing needs JavaScript.</noscript>
+    </main>
+  </body>
+</html>
 
 <script>
-  import '../../../lib/dragon/egg';
+  interface Razewing {
+    play(options: { origin: { x: number; y: number }; onExit: () => void }): Promise<void>;
+  }
+
+  // Uploaded by the game's own pipeline; see src/lib/dragon/egg.ts.
+  const GAME_URL = '/razewing/razewing.js';
+
+  const leave = (): void => {
+    window.close();
+    // A window the visitor opened themselves cannot be closed from here.
+    location.replace('/fun/games');
+  };
+
+  const fly = async (): Promise<void> => {
+    try {
+      const { play }: Razewing = await import(/* @vite-ignore */ GAME_URL);
+      await play({ origin: { x: innerWidth / 2, y: innerHeight / 2 }, onExit: leave });
+    } catch (error) {
+      console.error('Razewing failed to start.', error);
+      const errorOut = document.querySelector('[data-error]');
+      if (errorOut) errorOut.textContent = 'The game could not be loaded. Please try again in a moment.';
+      document.querySelector('[data-back]')?.removeAttribute('hidden');
+    }
+  };
+  void fly();
 </script>

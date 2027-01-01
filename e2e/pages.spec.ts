@@ -20,7 +20,6 @@ const pages: PageCase[] = [
   { path: '/fun', title: 'Fun · Rick Waterman', heading: 'Fun', background: 'lissajous', current: 'Fun' },
   { path: '/fun/shaders', title: 'Shader Collection · Rick Waterman', heading: 'Fun', background: 'kaleido', current: 'Fun' },
   { path: '/fun/games', title: 'Games · Rick Waterman', heading: 'Fun', background: 'tunnel', current: 'Fun' },
-  { path: '/fun/games/razewing', title: 'Razewing · Rick Waterman', heading: 'Razewing', background: 'fire', current: 'Fun' },
 ];
 const notFound: PageCase = { path: '/no-such-page', title: '404 · Rick Waterman', heading: 'Not found', background: 'blackhole' };
 

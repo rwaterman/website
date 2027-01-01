@@ -26,24 +26,32 @@ test.describe('/fun/games', () => {
     expect(errors).toEqual([]);
   });
 
-  test('Razewing opens in a new window and flies from there', async ({ page, context }) => {
-    await context.route(GAME, (route) =>
-      route.fulfill({ contentType: 'text/javascript', body: 'export const play = async ({ trigger }) => { document.body.dataset.played = trigger.textContent; };' }),
-    );
+  const stub = (body: string) => ({ contentType: 'text/javascript', body });
+
+  test('the card opens the game itself in a new window', async ({ page, context }) => {
+    await context.route(GAME, (route) => route.fulfill(stub("export const play = async () => { document.body.dataset.played = ''; };")));
     await page.goto('/fun/games');
     const opened = context.waitForEvent('page');
     await page.getByRole('link', { name: /Razewing.*Opens in a new window/ }).click();
     const game = await opened;
-    await game.getByRole('button', { name: 'Fly', exact: true }).click();
-    await expect(game.locator('body')).toHaveAttribute('data-played', 'Fly');
+    await expect(game.locator('body')).toHaveAttribute('data-played', '');
     await expect(page).toHaveURL(/\/fun\/games\/?$/);
   });
 
-  test('a game that cannot be loaded says so on its own page', async ({ page }) => {
+  test('leaving a game opened from the address bar goes to the Games room', async ({ page }) => {
+    await page.route(GAME, (route) => route.fulfill(stub("export const play = async ({ onExit }) => { addEventListener('keydown', onExit); document.body.dataset.played = ''; };")));
+    await page.goto('/fun');
+    await page.goto('/fun/games/razewing');
+    await expect(page.locator('body')).toHaveAttribute('data-played', '');
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL(/\/fun\/games\/?$/);
+  });
+
+  test('a game that cannot be loaded says so and offers the way back', async ({ page }) => {
     await page.route(GAME, (route) => route.fulfill({ status: 404, body: '' }));
     await page.goto('/fun/games/razewing');
-    await page.getByRole('button', { name: 'Fly', exact: true }).click();
     await expect(page.getByRole('alert')).toHaveText(/could not be loaded/);
+    await expect(page.getByRole('link', { name: 'Back to Games' })).toBeVisible();
   });
 
   test.describe('with reduced motion', () => {
