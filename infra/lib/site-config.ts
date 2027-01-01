@@ -5,6 +5,8 @@ export const REGION = 'us-west-2';
 export const EDGE_REGION = 'us-east-1';
 
 export const GITHUB_REPO = 'rwaterman/website';
+/** The game's private repository as its OIDC tokens name it: it uses immutable subjects, which carry the owner and repository ids. */
+export const RAZEWING_SUBJECT = 'rwaterman@1875301/razewing@1510803490';
 export const REDIRECT_ZONE_NAME = 'rickgwaterman.com';
 
 export type StageName = 'dev' | 'prod';

@@ -11,7 +11,7 @@
     "build": "astro build",
     "preview": "astro preview",
     "check": "astro check",
-    "test": "node --experimental-strip-types --test src/lib/opml.test.ts src/config/tracker-museum.test.ts src/lib/dragon/layout.test.ts src/lib/dragon/debris.test.ts src/lib/dragon/architecture.test.ts src/lib/dragon/rigid.test.ts infra/lib/redirect-function.test.ts infra/lib/feed-post.test.ts && npm --prefix infra test",
+    "test": "node --experimental-strip-types --test src/lib/opml.test.ts src/config/tracker-museum.test.ts infra/lib/redirect-function.test.ts infra/lib/feed-post.test.ts && npm --prefix infra test",
     "test:e2e": "playwright test",
     "astro": "astro"
   },
@@ -26,8 +26,7 @@
     "chiptune3": "0.8.11",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
-    "tailwindcss": "^4.3.1",
-    "three": "^0.188.0"
+    "tailwindcss": "^4.3.1"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
@@ -35,7 +34,6 @@
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@types/three": "^0.188.0",
     "typescript": "^6.0.3"
   }
 }

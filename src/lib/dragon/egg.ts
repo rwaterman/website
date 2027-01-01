@@ -2,15 +2,26 @@
  * Wakes the dragon from any trigger on the page: the footer glyph ([data-dragon-egg]) and the
  * hover-only tag in the header ([data-dragon-tag]). Both components import this module, which
  * runs once and binds every trigger it finds. Everything sits behind __DRAGON_ENABLED__, so a
- * build without the dragon drops the game's dynamic import along with it.
+ * build without the dragon drops it all.
+ *
+ * The game is not part of this repository: its own pipeline uploads the built files under
+ * /razewing/ on the same bucket. Without them (local development) a click leaves the page alone.
  */
+interface Razewing {
+  /** Burns the page away and flies; puts the page back when the flight ends or fails to start. */
+  play(options: { origin: { x: number; y: number }; trigger: HTMLElement }): Promise<void>;
+}
+
+const GAME_URL = '/razewing/razewing.js';
+
 if (__DRAGON_ENABLED__) {
-  const load = () => import('./game');
+  const load = (): Promise<Razewing> => import(/* @vite-ignore */ GAME_URL);
 
   const launch = async (origin: { x: number; y: number }, trigger: HTMLElement): Promise<void> => {
     try {
-      const { startDragon } = await load();
-      startDragon(origin, trigger);
+      const { play } = await load();
+      document.dispatchEvent(new CustomEvent('tracker:pause'));
+      await play({ origin, trigger });
     } catch (error) {
       console.error('The dragon easter egg failed to start; the page is unchanged.', error);
     }
